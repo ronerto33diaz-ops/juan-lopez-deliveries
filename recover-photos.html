@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Durango | Recover delivery photos</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;background:#f4f6f2;color:#202b25;margin:0;padding:24px}main{max-width:600px;margin:24px auto;background:white;border:1px solid #d9e1db;border-radius:18px;padding:24px}h1{font-size:28px;line-height:1.15}button{display:block;width:100%;padding:15px;border:0;border-radius:10px;background:#175937;color:white;font:600 17px system-ui;margin:12px 0}button:disabled{background:#8d9992}#download{background:#34433a}small{color:#526158}#status{background:#edf2ed;padding:12px;border-radius:8px;white-space:pre-line}a{color:#175937}</style></head>
+<body><main><small>DURANGO EQUIPMENT · JUAN LOPEZ DELIVERIES</small><h1>Recover delivery photos</h1><p>Open this page in the same browser and on the same device where you uploaded the photos. Do not use private browsing or an email app's built-in browser.</p><p id="status" role="status">Checking for saved photos…</p><button id="share" disabled>Share photos ZIP</button><button id="download" disabled>Download photos ZIP</button><p>Choose Mail or Outlook and send the ZIP to Roberto at <a href="mailto:roberto.d@durango-rentals.com">roberto.d@durango-rentals.com</a>. If sharing is unavailable, download the ZIP and attach it to your email.</p><small>This page reads only the saved delivery photos. It does not upload anything, delete or change your browser data, or include machine codes as separate records. Photos may themselves contain sensitive information; send only to Roberto.</small><p><a href="./">Return to delivery tracker</a></p></main>
+<script>
+'use strict';
+const status=document.getElementById('status'), share=document.getElementById('share'), download=document.getElementById('download');
+const key='durango-jl-20261125-photos';
+const enc=new TextEncoder();
+const table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function crc(b){let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function header(n){const bytes=new Uint8Array(n),v=new DataView(bytes.buffer);return {bytes,w:(o,x)=>v.setUint16(o,x,true),d:(o,x)=>v.setUint32(o,x,true)}}
+function zip(entries){const chunks=[],central=[];let offset=0,cs=0;
+ for(const e of entries){const n=enc.encode(e.name),b=e.bytes,c=crc(b),l=header(30),h=header(46);
+ l.d(0,0x04034b50);l.w(4,20);l.w(6,0x800);l.w(12,0x21);l.d(14,c);l.d(18,b.length);l.d(22,b.length);l.w(26,n.length);
+ h.d(0,0x02014b50);h.w(4,20);h.w(6,20);h.w(8,0x800);h.w(14,0x21);h.d(16,c);h.d(20,b.length);h.d(24,b.length);h.w(28,n.length);h.d(42,offset);
+ chunks.push(l.bytes,n,b);central.push(h.bytes,n);offset+=30+n.length+b.length;cs+=46+n.length;}
+ const end=header(22);end.d(0,0x06054b50);end.w(8,entries.length);end.w(10,entries.length);end.d(12,cs);end.d(16,offset);return new Blob([...chunks,...central,end.bytes],{type:'application/zip'});}
+let file;
+try{const raw=localStorage.getItem(key);const groups=JSON.parse(raw||'{}');const entries=[];let invalid=0;const manifest=['Durango Juan Lopez delivery photos','Recovered from this browser; images were compressed by the original tracker.'];
+ for(const [stop,items] of Object.entries(groups)){if(!Array.isArray(items))continue;let count=0;for(const [i,p] of items.entries()){try{if(typeof p.dataUrl!=='string'||!/^data:image\/jpeg;base64,/i.test(p.dataUrl))throw Error('Invalid JPEG');const b=Uint8Array.from(atob(p.dataUrl.split(',')[1]),x=>x.charCodeAt(0));if(b.length<3||b[0]!==255||b[1]!==216)throw Error('Invalid JPEG');const folder='stop-'+stop.replace(/[^a-zA-Z0-9_-]/g,'_');const name=folder+'/photo-'+String(i+1).padStart(3,'0')+'.jpg';entries.push({name,bytes:b});manifest.push(name+' | '+(p.time||'Unknown date'));count++;}catch(e){invalid++;}}}
+ if(entries.length){const total=entries.length;entries.push({name:'photo-index.txt',bytes:enc.encode(manifest.join('\n'))});file=new File([zip(entries)],'Juan-Lopez-delivery-photos.zip',{type:'application/zip'});status.textContent=total+' saved photo(s) found in this browser.'+(invalid?' '+invalid+' unreadable photo(s) skipped.':'')+'\nReady to send.';download.disabled=false;share.disabled=!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}));if(share.disabled)status.textContent+='\nUse Download photos ZIP on this device.';}
+ else{status.textContent='No recoverable photos found in this browser. Open the original tracker in the browser you used to upload pictures, check whether they are still visible, then open this recovery page in that same browser. Do not reset anything.'+(invalid?' '+invalid+' unreadable image(s) found.':'');}
+}catch(e){status.textContent='Could not read saved photos. Try the original browser, and do not clear its data.';}
+share.addEventListener('click',async()=>{try{await navigator.share({files:[file],title:'Juan Lopez delivery photos'});}catch(e){if(e.name!=='AbortError')status.textContent+='\nSharing unavailable. Use Download photos ZIP.';}});
+download.addEventListener('click',()=>{const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);});
+</script></body></html>

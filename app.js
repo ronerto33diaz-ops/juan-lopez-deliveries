@@ -1045,6 +1045,19 @@
     } catch {
       // Ignore corrupt local records
     }
+    // Recovered delivery confirmations supplied by Abraham; seed only missing
+    // records. Existing browser records and photographs always take precedence.
+    // No machine access details or private photographs are included.
+    for (const id of ['stop-03', 'stop-04', 'stop-06', 'stop-09']) {
+      if (!state.records.has(id)) {
+        state.records.set(id, {
+          id, status: 'delivered', driver: 'Abraham',
+          deliveryDate: sheet.deliveryDate, version: 0,
+          items: [{ key: 'skid', quantity: 1, model: '', serial: '', code: '', keyLocation: '' }],
+          note: '', extraEquipment: '', updatedAt: ''
+        });
+      }
+    }
     try {
       const savedAct = JSON.parse(localStorage.getItem(LOCAL_ACTIVITY_KEY) || '[]');
       state.activity = Array.isArray(savedAct) ? savedAct : [];

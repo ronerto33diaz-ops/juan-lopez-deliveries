@@ -1045,18 +1045,30 @@
     } catch {
       // Ignore corrupt local records
     }
-    // Recovered delivery confirmations supplied by Abraham; seed only missing
-    // records. Existing browser records and photographs always take precedence.
-    // No machine access details or private photographs are included.
-    for (const id of ['stop-03', 'stop-04', 'stop-06', 'stop-09']) {
-      if (!state.records.has(id)) {
-        state.records.set(id, {
-          id, status: 'delivered', driver: 'Abraham',
-          deliveryDate: sheet.deliveryDate, version: 0,
-          items: [{ key: 'skid', quantity: 1, model: '', serial: '', code: '', keyLocation: '' }],
-          note: '', extraEquipment: '', updatedAt: ''
-        });
+    // Apply the recovered confirmations once per browser, including stale
+    // unconfirmed records. Preserve all existing item details and later edits.
+    const migrationKey = 'durango-jl-20261203-abe-confirmations-v2';
+    let migrated = false;
+    try { migrated = localStorage.getItem(migrationKey) === '1'; } catch {}
+    if (!migrated) {
+      for (const id of ['stop-03', 'stop-04', 'stop-06', 'stop-09']) {
+        const prior = state.records.get(id);
+        if (!prior || !prior.status || prior.status === 'unconfirmed') {
+          const items = Array.isArray(prior?.items) ? prior.items.map(i =>
+            i.key === 'skid' ? {...i, quantity: 1} : i) : [];
+          if (!items.some(i => i.key === 'skid')) items.push({key: 'skid', quantity: 1, model: '', serial: '', code: '', keyLocation: ''});
+          state.records.set(id, {
+            note: '', extraEquipment: '', updatedAt: '', ...prior,
+            id, status: 'delivered', driver: 'Abraham',
+            deliveryDate: prior?.deliveryDate || sheet.deliveryDate,
+            version: (prior?.version || 0) + 1, items
+          });
+        }
       }
+      try {
+        localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify([...state.records.values()]));
+        localStorage.setItem(migrationKey, '1');
+      } catch {}
     }
     try {
       const savedAct = JSON.parse(localStorage.getItem(LOCAL_ACTIVITY_KEY) || '[]');
